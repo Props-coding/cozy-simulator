@@ -21,7 +21,9 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    # (Pinned: the test browser doesn't support Ubuntu 26.04 yet, which
+    # "ubuntu-latest" became in late 2026.)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
