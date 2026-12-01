@@ -1193,6 +1193,7 @@ function getStaticSprites() {
       ...FURNITURE.filter((f) => FURNITURE_DRAWERS[f.kind]).map((f) => ({
         sortY: f.h === undefined ? f.y + 0.001 : seatCoversSitter(f) ? f.y + f.h + 0.05 : f.solid === false ? f.y : f.y + f.h,
         depth: f.h === undefined || f.solid === false ? 0 : (f.h + (seatCoversSitter(f) ? 0.05 : 0)) * TILE,
+        piece: f,
         draw: (ctx) => drawOutlined(ctx, f),
       })),
     ].filter((sprite) => floorOf(sprite.sortY) === viewFloor);

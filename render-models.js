@@ -936,9 +936,21 @@ function registerModels(models, { keepFront = [], facing = {}, ownFacing = [] } 
   Object.assign(MODELS, models);
   for (const kind of ownFacing) OWN_FACING.add(kind);
   for (const kind of Object.keys(models)) {
-    if (!keepFront.includes(kind)) FURNITURE_DRAWERS[kind] = (ctx, f) => drawModelFacing(ctx, f, kind, facing[kind]);
-    FURNITURE_DRAWERS[kind + "Side"] = (ctx, f) => drawModelFacing(ctx, f, kind);
+    if (!keepFront.includes(kind)) FURNITURE_DRAWERS[kind] = Object.assign((ctx, f) => drawModelFacing(ctx, f, kind, facing[kind]), { modelKind: kind, how: facing[kind] });
+    FURNITURE_DRAWERS[kind + "Side"] = Object.assign((ctx, f) => drawModelFacing(ctx, f, kind), { modelKind: kind });
   }
+}
+
+// For the 3D view (render3d.js): the model a piece is built from and the
+// way it faces, or null for a hand-drawn piece. (The same choices as
+// drawModelFacing.)
+function modelFor3d(f) {
+  const drawer = FURNITURE_DRAWERS[f.kind];
+  if (!drawer?.modelKind || !isThere(f)) return null;
+  const kind = drawer.modelKind, how = drawer.how ?? "own";
+  const own = OWN_FACING.has(kind) ? ({ up: "back", right: "right", left: "left" }[f.facing] ?? "front") : "front";
+  const facing = (how !== "own" ? how : f.kind.endsWith("Side") ? f.facing : own) ?? "front";
+  return { kind, facing, model: MODELS[kind](f) };
 }
 // The bench and the cloud sofa keep their hand-drawn fronts (see
 // render-rooms.js): puffs and spindles that read better straight on.
