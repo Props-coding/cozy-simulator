@@ -2,6 +2,11 @@
 // first. Add a new entry at the top each time the house gets an update.
 export const NEWS = [
   {
+    build: "0.90",
+    title: "The house in 3D",
+    text: "The house is a little 3D diorama now. The floor tilts away from you, furniture, trees and friends really stand up, and things further back look a touch smaller, like a model village. Lamps, fires, neon and fireflies softly glow, the top and bottom of the view have a gentle soft focus, and dust drifts through the lamplight indoors (fireflies outside at night). All the art is the same hand-drawn art as before. Prefer the old flat look, or is your computer struggling? Open the settings (the cog) and turn off 3D view under Look.",
+  },
+  {
     build: "0.89",
     title: "Cellar Crawl, polished",
     text: "The cellar under the house got a proper polish. Crates burst into splinters and straw, crumbs and treasure fly into your bag, critters puff and sparkle when you bop them, and there are sounds for all of it (the sound effects slider). Lanterns glow softly and flicker, candles light most rooms, and the floors are proper cobbles. A red \"!\" warns you before a critter lunges, crates you can reach glow gently, and beating the Rat King is a party. Also fixed: brooms, getting knocked out and being helped up ran slow on slower computers.",

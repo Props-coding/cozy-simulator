@@ -24,7 +24,7 @@ export default defineConfig({
     channel: process.platform === "win32" ? "msedge" : undefined,
     timezoneId: "America/Chicago",
     permissions: ["microphone"],
-    launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] },
+    launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] },
   },
   projects: [
     { name: "checks", testMatch: /checks\.spec\.js/ },
@@ -37,7 +37,7 @@ export default defineConfig({
       snapshotPathTemplate: "tests/pictures/{arg}{ext}",
       // (A silent microphone: the usual test one beeps, and in a voice room
       // your character bobs along when it hears you "talk".)
-      use: { launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=tests/silence.wav", "--autoplay-policy=no-user-gesture-required"] } },
+      use: { launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=tests/silence.wav", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] } },
     },
   ],
   webServer: [

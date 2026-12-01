@@ -654,6 +654,21 @@ const CONFIG = {
     mapKey: "m",
   },
 
+  // --- The 3D view (build 0.90, render3d.js) ---
+  // The house as a little 3D diorama: the floor tilts away, everything
+  // stands up, lights glow. Each friend can turn it off in the settings
+  // (it then looks like the old flat view); on: false turns it off for all.
+  view3d: {
+    on: true,
+    pitch: 50,       // how far the camera looks down (90 = straight down, like the flat view)
+    fov: 36,         // how strong the perspective is (smaller = flatter)
+    bloom: 0.45,     // how much bright lights glow (0 = none)
+    tiltShift: 1,    // the soft focus at the top and bottom of the view (0 = none)
+    blur: 1.6,       // how soft that focus gets
+    vignette: 0.3,   // the gentle darkening toward the corners (0 = none)
+    motes: true,     // floating dust indoors, fireflies outside at night
+  },
+
   // --- Residents' requests (Update 6) ---
   // Each day (the hometown's day), Clover and Mortimer each ask everyone
   // for one thing from this list (a different pick for each person, and

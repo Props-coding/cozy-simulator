@@ -9,10 +9,14 @@ const CONFIG_REWARD = 25; // (Otis's payout: fishing.lessonReward in config.js)
 // Taking longer than this to draw one frame (on average) counts as broken,
 // not just slow: about 8 frames a second. (GitHub's test machines have no
 // graphics card, so they draw slower than friends' PCs. The real numbers
-// are printed in the test report.)
+// are printed in the test report.) Timed with the flat view: with no
+// graphics card the 3D view is drawn by the processor alone, far slower
+// than on any real PC, so its times here mean nothing. The 3D view gets
+// its own check below.
 const TOO_SLOW_MS = 125;
 
 test("the house loads and every floor draws without problems", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("porchlight.view3d", "off"));
   const problems = await enterHouse(page);
   const speeds = [];
   for (const floor of FLOORS) {
@@ -36,6 +40,21 @@ test("the house loads and every floor draws without problems", async ({ page }) 
   }
   test.info().annotations.push({ type: "time to draw a frame", description: speeds.join(", ") });
   console.log("Time to draw a frame:\n  " + speeds.join("\n  "));
+  expect(problems, "no errors on the page").toEqual([]);
+});
+
+// The 3D view (render3d.js): every floor draws in 3D with no problems,
+// and it really is the 3D view (not the flat one standing in for it).
+test("every floor draws in the 3D view without problems", async ({ page }) => {
+  const problems = await enterHouse(page);
+  expect(await page.evaluate(async () => (await import("./render3d.js")).view3dActive()), "the 3D view is on").toBe(true);
+  for (const floor of FLOORS) {
+    await test.step(floor.name, async () => {
+      await goTo(page, floor);
+      await page.waitForTimeout(1500);
+      expect(await frameErrors(page), `no drawing problems on the ${floor.name} in 3D`).toEqual([]);
+    });
+  }
   expect(problems, "no errors on the page").toEqual([]);
 });
 

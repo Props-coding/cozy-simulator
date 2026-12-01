@@ -70,7 +70,7 @@ const rules = {
 };
 
 export default defineConfig([
-  { ignores: ["node_modules/", "test-results/", "playwright-report/", "tests/.data/"] },
+  { ignores: ["node_modules/", "test-results/", "playwright-report/", "tests/.data/", "vendor/"] },
   // The newer module files (main.js, fishing.js...): they can use the shared names too.
   {
     files: ["**/*.js"],
