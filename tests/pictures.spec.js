@@ -15,6 +15,11 @@ import { FLOORS, enterHouse, goTo, frameErrors } from "./helpers.js";
 const WHEN = new Date("2026-06-15T13:00:00-05:00");
 
 test("every floor looks the way it did", async ({ page }) => {
+  // (The flat view: these pictures guard the drawings themselves, which the
+  // 3D view reuses as they are. With no graphics card, a 3D picture takes
+  // minutes and differs from machine to machine. The 3D view has its own
+  // check in checks.spec.js.)
+  await page.addInitScript(() => localStorage.setItem("porchlight.view3d", "off"));
   // The same "random" numbers every run (dust, sparkles, who stands where).
   await page.addInitScript(() => {
     let seed = 20260615;

@@ -178,14 +178,56 @@ function placeCamera(width, height) {
   const w = view.right - view.left, h = view.bottom - view.top;
   camera.fov = fov;
   camera.aspect = w / h;
-  const distance = h / 2 / Math.tan((fov * Math.PI) / 360);
-  const target = floorPoint((view.left + view.right) / 2, (view.top + view.bottom) / 2);
-  camera.position.set(target.x, target.y + distance * Math.sin(pitch), target.z + distance * Math.cos(pitch));
-  camera.near = distance * 0.2;
-  camera.far = distance * 6;
-  camera.lookAt(target);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  let distance = h / 2 / Math.tan((fov * Math.PI) / 360);
+  let cx = (view.left + view.right) / 2, cy = (view.top + view.bottom) / 2;
+  const aim = () => {
+    const target = floorPoint(cx, cy);
+    camera.position.set(target.x, target.y + distance * Math.sin(pitch), target.z + distance * Math.cos(pitch));
+    camera.near = distance * 0.2;
+    camera.far = distance * 6;
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  };
+  aim();
+  // On a map bigger than the view, keep its edges out of sight, the way
+  // the flat camera does (the tilted view sees more at the back, so it
+  // moves or comes a little closer when it would see past an edge).
+  const world = houseBounds();
+  const wide = world.right - world.left > w + 1, tall = world.bottom - world.top > h + 1;
+  for (let i = 0; i < 3 && (wide || tall); i++) {
+    const tl = floorUnder(-1, 1), tr = floorUnder(1, 1), bl = floorUnder(-1, -1), br = floorUnder(1, -1);
+    if (!tl || !tr || !bl || !br) break;
+    let moved = false;
+    if (wide) {
+      const left = Math.min(tl.x, bl.x), right = Math.max(tr.x, br.x);
+      if (right - left > world.right - world.left) {
+        distance *= (world.right - world.left) / (right - left) - 0.002;
+        moved = true;
+      } else if (left < world.left) {
+        cx += world.left - left;
+        moved = true;
+      } else if (right > world.right) {
+        cx -= right - world.right;
+        moved = true;
+      }
+    }
+    if (tall) {
+      const top = Math.min(tl.y, tr.y), bottom = Math.max(bl.y, br.y);
+      if (bottom - top > world.bottom - world.top) {
+        distance *= (world.bottom - world.top) / (bottom - top) - 0.002;
+        moved = true;
+      } else if (top < world.top) {
+        cy += world.top - top;
+        moved = true;
+      } else if (bottom > world.bottom) {
+        cy -= bottom - world.bottom;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+    aim();
+  }
   // The patch of floor in view (wider at the back, like any perspective).
   const xs = [], ys = [];
   for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) {
@@ -841,7 +883,7 @@ function updateMotes(t) {
 // and in the console, but never stops the house.
 function noteError(err) {
   console.error(err);
-  globalThis.__view3dErrors = (globalThis.__view3dErrors ?? 0) + 1;
+  globalThis.porchlightTest?.frameErrors.push("3D view: " + String(err?.stack ?? err));
 }
 
 // --- Drawing a frame ---
