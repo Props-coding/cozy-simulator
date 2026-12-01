@@ -106,6 +106,7 @@ import { initArcade, openCabinet, openPrizeCounter, useClaw, useCapsule } from "
 import { initNight, openToolbox, catchFirefly, fireflyHere, watchSwarm, checkMothSighting, maybeLampVisit, fullMoonHello } from "./night.js";
 import { initExtras, isExtrasOpen, makeWish, wellHint, openTv, openLibrary, openPaint } from "./extras.js";
 import { startMarket, talkToJuniper, nearMerchantHint, isTradeDialogOpen, offerTradeTo, initMarket } from "./market.js";
+import { drawScene3d, view3dWanted, setView3dWanted } from "./render3d.js";
 import { initWhiteboard, openWhiteboard, closeWhiteboard, isWhiteboardOpen, sendBoardTo, loadSavedBoard } from "./whiteboard.js";
 
 const myTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -133,6 +134,10 @@ const muteToggle = document.getElementById("mute-toggle");
 // chimes, if you are near enough to hear it (unless you've turned it off in
 // Settings). The setting is remembered in this browser.
 const chimeToggle = document.getElementById("chime-toggle");
+// The 3D view (render3d.js): on unless this computer turned it off.
+const view3dToggle = document.getElementById("view3d-toggle");
+view3dToggle.checked = view3dWanted();
+view3dToggle.addEventListener("change", () => setView3dWanted(view3dToggle.checked));
 const CHIME_KEY = "cozy-house-chime";
 try {
   const saved = localStorage.getItem(CHIME_KEY);
@@ -2840,7 +2845,9 @@ function frame(now) {
   const myAt = myBed ? tuckedIn(myBed) : onSwing(mySeat?.key) ? { x: player.x, y: player.y + swingY } : player;
   scenePlayers.push({ id: "me", pet: myPet, x: myAt.x, y: myAt.y, moving: dx !== 0 || dy !== 0, color: myColor, hat: myHat, shoes: myShoes, glasses: myGlasses, face: myFace, ...myAccessories, title: titleText(myTitle), name: myName, badge: inCall() ? "on the phone" : statusBadge(currentRoom.id, myBed, myName), bubble: bubbleFor("me"), emote: myBed ? sleepingEmote() : emoteNow(myEmote), typing: amTyping(), asleep: myBed && { color: myBed.color, facing: myBed.facing }, aura: myAura(), admin: checkBadge(myBadge(), myName), seated: mySeat?.face ?? null, seatLift: mySeat?.lift ?? 0, sortY: mySeat?.sortY, speaking: mySpeaking, whisper: whisperTarget() ? whisperLean(player.x, whisperTarget()) : null, fishing: fishingLine() });
   updateChatTabs(currentRoom);
-  drawScene(ctx, scenePlayers, studySignText(), updatePets(scenePlayers, dt), floorOf(player.y), heldPiece(), player);
+  // The 3D view (render3d.js), or the flat one if 3D isn't available here.
+  const scenePets = updatePets(scenePlayers, dt);
+  if (!drawScene3d(ctx, scenePlayers, studySignText(), scenePets, floorOf(player.y), heldPiece(), player)) drawScene(ctx, scenePlayers, studySignText(), scenePets, floorOf(player.y), heldPiece(), player);
   // The view changed size (the map, a bedroom, another floor): fit it to
   // the window again.
   const view = houseViewSize();

@@ -1185,11 +1185,14 @@ function getStaticSprites() {
   const version = houseVersion + "/" + viewFloor;
   if (spritesVersion !== version) {
     staticSprites = [
-      ...WALLS.map((wall) => ({ sortY: wall.y + wall.h, draw: (ctx) => drawWall(ctx, wall) })),
+      // (depth: how deep the thing is from front to back, in pixels. The 3D
+      // view, render3d.js, uses it to tell a thing's front from its top.)
+      ...WALLS.map((wall) => ({ sortY: wall.y + wall.h, depth: wall.h * TILE, draw: (ctx) => drawWall(ctx, wall) })),
       // Door signs sort just after the wall they're on (and a locked door).
       ...ROOMS.filter((room) => room.sign).map((room) => ({ sortY: room.sign.y + WALL_THICKNESS / 2 + 0.002, draw: (ctx) => drawRoomSign(ctx, room) })),
       ...FURNITURE.filter((f) => FURNITURE_DRAWERS[f.kind]).map((f) => ({
         sortY: f.h === undefined ? f.y + 0.001 : seatCoversSitter(f) ? f.y + f.h + 0.05 : f.solid === false ? f.y : f.y + f.h,
+        depth: f.h === undefined || f.solid === false ? 0 : (f.h + (seatCoversSitter(f) ? 0.05 : 0)) * TILE,
         draw: (ctx) => drawOutlined(ctx, f),
       })),
     ].filter((sprite) => floorOf(sprite.sortY) === viewFloor);
