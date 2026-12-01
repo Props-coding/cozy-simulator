@@ -667,6 +667,7 @@ const CONFIG = {
     blur: 1.6,       // how soft that focus gets
     vignette: 0.3,   // the gentle darkening toward the corners (0 = none)
     motes: true,     // floating dust indoors, fireflies outside at night
+    models: true,    // furniture built from parts as real 3D models (false: flat cards)
   },
 
   // --- Residents' requests (Update 6) ---

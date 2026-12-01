@@ -55,7 +55,8 @@ export function view3dActive() {
 }
 
 // --- The 3D stage ---
-let renderer = null, scene = null, camera = null, composer = null;
+let renderer = null, scene = null, composer = null;
+let eye = null; // the 3D camera (the flat view's is `camera`, in render.js)
 let bloomPass = null, blurPassH = null, blurPassV = null, finishPass = null;
 let pitch = 0, depthStretch = 1, heightStretch = 1; // see placeCamera
 let maxTexture = 4096;
@@ -87,10 +88,10 @@ function start() {
   maxTexture = Math.min(16384, renderer.capabilities.maxTextureSize);
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(26, 1.5, 10, 20000);
+  eye = new THREE.PerspectiveCamera(26, 1.5, 10, 20000);
 
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType }));
-  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new RenderPass(scene, eye));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(16, 16), 0.4, 0.6, 0.72);
   // Only bright, colorful things glow (lamps, fire, neon, fireflies), not
   // everything that's merely light: snow and white walls stay crisp.
@@ -176,58 +177,38 @@ function placeCamera(width, height) {
   heightStretch = 1 / Math.cos(pitch);
   const fov = s.fov ?? 36;
   const w = view.right - view.left, h = view.bottom - view.top;
-  camera.fov = fov;
-  camera.aspect = w / h;
-  let distance = h / 2 / Math.tan((fov * Math.PI) / 360);
-  let cx = (view.left + view.right) / 2, cy = (view.top + view.bottom) / 2;
-  const aim = () => {
-    const target = floorPoint(cx, cy);
-    camera.position.set(target.x, target.y + distance * Math.sin(pitch), target.z + distance * Math.cos(pitch));
-    camera.near = distance * 0.2;
-    camera.far = distance * 6;
-    camera.lookAt(target);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-  };
-  aim();
-  // On a map bigger than the view, keep its edges out of sight, the way
-  // the flat camera does (the tilted view sees more at the back, so it
-  // moves or comes a little closer when it would see past an edge).
+  eye.fov = fov;
+  eye.aspect = w / h;
+  // How far away the camera stands: the same as the flat view's size, or
+  // a little closer on a map that would otherwise show past its edges. It
+  // only changes with the view's size (never while you walk), so the view
+  // doesn't breathe in and out.
+  const key = `${w.toFixed(1)}|${h.toFixed(1)}|${fov}|${pitch}|${houseVersion}/${viewFloor}`;
+  if (fit.key !== key) fit = { key, ...fitCamera(w, h, fov) };
+  // Where it looks: the flat camera's own smooth follow (render.js), kept
+  // inside the map so its edges stay out of sight, then eased a little more
+  // so it glides.
   const world = houseBounds();
-  const wide = world.right - world.left > w + 1, tall = world.bottom - world.top > h + 1;
-  for (let i = 0; i < 3 && (wide || tall); i++) {
-    const tl = floorUnder(-1, 1), tr = floorUnder(1, 1), bl = floorUnder(-1, -1), br = floorUnder(1, -1);
-    if (!tl || !tr || !bl || !br) break;
-    let moved = false;
-    if (wide) {
-      const left = Math.min(tl.x, bl.x), right = Math.max(tr.x, br.x);
-      if (right - left > world.right - world.left) {
-        distance *= (world.right - world.left) / (right - left) - 0.002;
-        moved = true;
-      } else if (left < world.left) {
-        cx += world.left - left;
-        moved = true;
-      } else if (right > world.right) {
-        cx -= right - world.right;
-        moved = true;
-      }
-    }
-    if (tall) {
-      const top = Math.min(tl.y, tr.y), bottom = Math.max(bl.y, br.y);
-      if (bottom - top > world.bottom - world.top) {
-        distance *= (world.bottom - world.top) / (bottom - top) - 0.002;
-        moved = true;
-      } else if (top < world.top) {
-        cy += world.top - top;
-        moved = true;
-      } else if (bottom > world.bottom) {
-        cy -= bottom - world.bottom;
-        moved = true;
-      }
-    }
-    if (!moved) break;
-    aim();
+  let cx = (view.left + view.right) / 2, cy = (view.top + view.bottom) / 2;
+  if (!mapView && camera.x !== null && (fit.wide || fit.tall)) {
+    cx = camera.x;
+    cy = camera.y;
   }
+  const keep = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  if (fit.wide) cx = keep(cx, world.left + fit.left, world.right - fit.right);
+  if (fit.tall) cy = keep(cy, world.top + fit.top, world.bottom - fit.bottom);
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - glide.at) / 1000);
+  glide.at = now;
+  if (glide.floor !== viewFloor || glide.x === null || Math.hypot(cx - glide.x, cy - glide.y) > 400) Object.assign(glide, { x: cx, y: cy, floor: viewFloor });
+  else {
+    const k = 1 - Math.exp(-dt * 14); // (the same glide at any frame rate)
+    glide.x += (cx - glide.x) * k;
+    glide.y += (cy - glide.y) * k;
+  }
+  aimAt(glide.x, glide.y, fit.distance);
+  // The flat drawings on top (names, signs) line up with this view.
+  view = { left: glide.x - w / 2, right: glide.x + w / 2, top: glide.y - h / 2, bottom: glide.y + h / 2 };
   // The patch of floor in view (wider at the back, like any perspective).
   const xs = [], ys = [];
   for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]]) {
@@ -243,11 +224,45 @@ function placeCamera(width, height) {
     top: Math.max(view.top - h * 1.5, Math.min(...ys) - pad - 160), // (room for tall things at the back)
     bottom: Math.min(view.bottom + h, Math.max(...ys) + pad),
   };
-  renderer.setSize(width, height, false);
-  composer.setSize(width, height);
+  if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
+    renderer.setSize(width, height, false);
+    composer.setSize(width, height);
+  }
   blurPassH.uniforms.step.value.set((s.blur ?? 1.6) / width, 0);
   blurPassV.uniforms.step.value.set(0, (s.blur ?? 1.6) / height);
   finishPass.uniforms.aspect.value = width / height;
+}
+
+let fit = { key: "" };
+const glide = { x: null, y: null, floor: null, at: 0 };
+function aimAt(cx, cy, distance) {
+  const target = floorPoint(cx, cy);
+  eye.position.set(target.x, distance * Math.sin(pitch), target.z + distance * Math.cos(pitch));
+  eye.near = distance * 0.2;
+  eye.far = distance * 6;
+  eye.lookAt(target);
+  eye.updateProjectionMatrix();
+  eye.updateMatrixWorld();
+}
+// The camera's distance for a view this size, and how far its patch of
+// floor reaches past the middle on each side (the patch is the same shape
+// wherever the camera looks, so this is worked out once).
+function fitCamera(w, h, fov) {
+  const world = houseBounds();
+  let distance = h / 2 / Math.tan((fov * Math.PI) / 360);
+  const reach = () => {
+    aimAt(0, 0, distance);
+    const tl = floorUnder(-1, 1), tr = floorUnder(1, 1), bl = floorUnder(-1, -1), br = floorUnder(1, -1);
+    return { left: -Math.min(tl.x, bl.x), right: Math.max(tr.x, br.x), top: -Math.min(tl.y, tr.y), bottom: Math.max(bl.y, br.y) };
+  };
+  const ww = world.right - world.left, wh = world.bottom - world.top;
+  const wide = ww > w + 1, tall = wh > h + 1;
+  let r = reach();
+  if (wide && r.left + r.right > ww) distance *= ww / (r.left + r.right) - 0.002;
+  r = reach();
+  if (tall && r.top + r.bottom > wh) distance *= wh / (r.top + r.bottom) - 0.002;
+  r = reach();
+  return { distance, wide, tall, ...r };
 }
 
 // Where a point on the screen (-1..1 each way) meets the floor, in the
@@ -255,7 +270,7 @@ function placeCamera(width, height) {
 const ray = new THREE.Raycaster();
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function floorUnder(nx, ny) {
-  ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+  ray.setFromCamera(new THREE.Vector2(nx, ny), eye);
   const hit = new THREE.Vector3();
   if (!ray.ray.intersectPlane(ground, hit)) return null;
   return { x: hit.x, y: hit.z / depthStretch };
@@ -265,7 +280,7 @@ function floorUnder(nx, ny) {
 // position in the flat view (so drawings made for the flat view land on
 // it).
 function onScreen(x, y) {
-  const p = floorPoint(x, y).project(camera);
+  const p = floorPoint(x, y).project(eye);
   return { x: view.left + ((p.x + 1) / 2) * (view.right - view.left), y: view.top + ((1 - p.y) / 2) * (view.bottom - view.top) };
 }
 
@@ -607,6 +622,197 @@ function riseOf(card) {
   return Math.max(0, Math.min(above, above - (card.depth ?? 0)));
 }
 
+// --- Furniture in 3D ---
+// Most furniture (bookcases, chairs, sofas, beds, desks, the stove...) is
+// described in render-models*.js as real parts: boxes with a size, a color
+// and a material. Here each part becomes a real 3D block, and each side
+// of it gets that side's own painting (wood grain, fabric, book spines,
+// drawers), so the piece is a proper little 3D model that the light falls
+// on. Pieces that look the same (same kind, facing, size and color) share
+// one shape.
+const FACE_SCALE = 2; // (how many texture pixels per drawing pixel)
+const modelShapes = new Map(); // key -> { geometry, material }
+const modelSheets = [];
+let modelMaterials = new Map(); // sheet -> material
+function modelMaterial(sheet) {
+  let m = modelMaterials.get(sheet);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ map: sheet.texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, premultipliedAlpha: true });
+    modelMaterials.set(sheet, m);
+  }
+  return m;
+}
+let lightsMade = false;
+function makeLights() {
+  if (lightsMade) return;
+  lightsMade = true;
+  // Soft light from all round (a warm floor, a bright sky), and a gentle
+  // sun from above and a little in front, from the left: tops are
+  // brightest, fronts a little less, and the sides away from it shaded.
+  scene.add(new THREE.HemisphereLight(0xfff8ee, 0x8a7560, 2.0));
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.05);
+  sun.position.set(-0.45, 1, 0.6);
+  scene.add(sun);
+}
+
+// Where a point of a model lands: x, y in the model's own frame (grid
+// units), z up (pixels), turned the way the piece faces. Returns the 3D
+// spot relative to the piece's top-left corner.
+function modelPlacer(f, model, facing) {
+  const { W, D } = model;
+  const mirror = facing === "left";
+  return (mx, my, mz) => {
+    let wx, wy;
+    if (facing === "back") [wx, wy] = [W - mx, D - my];
+    else if (facing === "right" || facing === "left") [wx, wy] = [my, W - mx];
+    else [wx, wy] = [mx, my];
+    if (mirror) wx = (f.w ?? D) - wx;
+    return new THREE.Vector3(wx * TILE, mz * heightStretch, wy * TILE * depthStretch);
+  };
+}
+
+function modelMesh(f, plan) {
+  const { model, facing, kind } = plan;
+  const key = `${kind}|${facing}|${f.w}x${f.h}|${f.color}|${f.seat}|${f.back}|${!!f.journal}|${f.game}|${f.look}|${modelVariant(f)}|${pitch.toFixed(3)}`;
+  let shape = modelShapes.get(key);
+  if (!shape) {
+    shape = buildModel(f, model, facing);
+    if (!shape) return null;
+    if (modelShapes.size > 300) modelShapes.clear();
+    modelShapes.set(key, shape);
+  }
+  makeLights();
+  const mesh = new THREE.Mesh(shape.geometry, shape.material);
+  const at = toScreen(f.x, f.y);
+  mesh.position.set(at.x, 0, at.y * depthStretch);
+  return mesh;
+}
+
+function buildModel(f, model, facing) {
+  const place = modelPlacer(f, model, facing);
+  // Every side of every part that shows, with its size in pixels.
+  const faces = [];
+  model.parts.forEach((p) => {
+    if (p.lid && (facing === "right" || facing === "left")) return; // (turned: open on top, like the flat view)
+    const seed = p.x * 13.1 + p.y * 7.7 + p.z * 0.31 + p.w * 3.3;
+    for (const [name, o, u, v, U, V] of partFaces(p)) {
+      if (U < 0.3 || V < 0.3) continue;
+      faces.push({ p, name, o, u, v, U, V, seed, w: Math.ceil(U * FACE_SCALE) + 4, h: Math.ceil(V * FACE_SCALE) + 4 });
+    }
+  });
+  if (!faces.length) return null;
+  // Room on a sheet for all of them (one piece stays on one sheet).
+  let area = 0;
+  for (const fc of faces) area += fc.w * fc.h;
+  let sheet = modelSheets.at(-1);
+  const tryPlace = (sh) => {
+    const saved = { x: sh.x, y: sh.y, row: sh.row };
+    for (const fc of [...faces].sort((a, b) => b.h - a.h)) {
+      fc.at = sh.place(fc.w, fc.h);
+      if (!fc.at) {
+        Object.assign(sh, saved);
+        return false;
+      }
+    }
+    return true;
+  };
+  if (!sheet || !tryPlace(sheet)) {
+    if (area > PAGE * PAGE * 0.9) return null; // (too big for a sheet: it stays a card)
+    sheet = new Sheet();
+    modelSheets.push(sheet);
+    if (!tryPlace(sheet)) return null;
+  }
+  // Paint each side (lit evenly: the 3D light does the shading).
+  const ctx = sheet.ctx;
+  for (const fc of faces) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(fc.at.x, fc.at.y, fc.w, fc.h);
+    ctx.beginPath();
+    ctx.rect(fc.at.x, fc.at.y, fc.w, fc.h);
+    ctx.clip();
+    ctx.setTransform(FACE_SCALE, 0, 0, FACE_SCALE, fc.at.x + 2, fc.at.y + 2);
+    try {
+      drawFace(ctx, fc.p, fc.name, fc.U, fc.V, fc.name === "top" ? 6 : 0, fc.seed);
+    } catch (err) {
+      noteError(err);
+    }
+    ctx.restore();
+  }
+  sheet.texture.needsUpdate = true;
+  // The 3D shape: one flat square per side, facing outward.
+  const pos = [], nor = [], uv = [], index = [];
+  const center = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3();
+  for (const fc of faces) {
+    const { p } = fc;
+    center.copy(place(p.x + p.w / 2, p.y + p.d / 2, p.z + p.h / 2));
+    const a = place(...fc.o), b = place(...fc.u), c = place(...fc.v);
+    const d = b.clone().add(c).sub(a); // (the fourth corner)
+    e1.subVectors(b, a);
+    e2.subVectors(c, a);
+    n.crossVectors(e1, e2).normalize();
+    out.subVectors(a.clone().add(d).multiplyScalar(0.5), center);
+    if (n.dot(out) < 0) n.negate();
+    const base = pos.length / 3;
+    for (const q of [a, b, c, d]) {
+      pos.push(q.x, q.y, q.z);
+      nor.push(n.x, n.y, n.z);
+    }
+    // (The painting starts 2 pixels in, and a hair inside so neighbors
+    // on the sheet don't bleed in.)
+    const u0 = (fc.at.x + 2 + 0.5) / PAGE, u1 = (fc.at.x + 2 + fc.U * FACE_SCALE - 0.5) / PAGE;
+    const v0 = (fc.at.y + 2 + 0.5) / PAGE, v1 = (fc.at.y + 2 + fc.V * FACE_SCALE - 0.5) / PAGE;
+    uv.push(u0, v0, u1, v0, u0, v1, u1, v1);
+    index.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  geometry.computeBoundingSphere();
+  return { geometry, material: modelMaterial(sheet) };
+}
+
+// A 3D piece's two cards: its soft shadow on the floor, and the small
+// drawn extras that sit on it (a lamp, a plant, fairy lights), stood up
+// in the middle of the piece.
+function modelCards(f, plan) {
+  const { model, facing } = plan;
+  const P = modelProjector(model, facing === "left" ? "right" : facing);
+  const turned = (ctx, draw) => (facing === "left" ? sideView(ctx, f, draw) : draw()); // (left: the right-facing one, mirrored)
+  const shadow = (ctx) => {
+    const at = toScreen(f.x, f.y);
+    if (facing === "right" || facing === "left") {
+      const { W, D } = model;
+      turned(ctx, () => {
+        const corners = [[0, 0], [W, 0], [W, D], [0, D]].map(([x, y]) => P(x, y, 0));
+        ctx.fillStyle = "rgba(40, 25, 10, 0.16)";
+        ctx.beginPath();
+        corners.forEach((q, i) => ctx[i ? "lineTo" : "moveTo"](at.x + q.x + (i === 1 || i === 2 ? 4 : -2), at.y + q.y + (i < 2 ? 3 : 5)));
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else drawShadow(ctx, f.x, f.y, f.w, f.h);
+  };
+  if (!model.after && !model.live) return { shadow, extras: null };
+  const extras = (ctx) => {
+    const at = toScreen(f.x, f.y);
+    turned(ctx, () => {
+      ctx.save();
+      ctx.translate(at.x, at.y);
+      model.after?.(ctx, P, facing === "left" ? "right" : facing);
+      ctx.restore();
+      model.live?.(ctx, (x, y, z) => {
+        const q = P(x, y, z);
+        return { x: at.x + q.x, y: at.y + q.y };
+      }, facing === "left" ? "right" : facing, f);
+    });
+  };
+  return { shadow, extras };
+}
+
 // --- The objects that stay put (walls, furniture, signs) ---
 let fixed = { list: null, scale: 0, cards: [], sheets: [], group: null, turn: 0 };
 function cardScale() {
@@ -617,10 +823,31 @@ function bakeFixed(sprites) {
   if (fixed.group) {
     scene.remove(fixed.group);
     for (const card of fixed.cards) card?.mesh?.geometry.dispose();
+    // (A 3D piece's shape is shared and kept: see modelShapes.)
   }
   const scale = cardScale();
   const cards = [];
+  // Furniture built from parts becomes a real 3D object (see "Furniture
+  // in 3D" below); only its shadow and the little extras on it (a lamp, a
+  // plant) stay as cards.
+  const entries = [], jobs = [];
   for (const sprite of sprites) {
+    const plan = sprite.piece && SETTINGS().models !== false ? modelFor3d(sprite.piece) : null;
+    if (!plan) {
+      jobs.push(sprite);
+      continue;
+    }
+    const mesh = modelMesh(sprite.piece, plan);
+    if (!mesh) {
+      jobs.push(sprite);
+      continue;
+    }
+    entries.push({ sortY: sprite.sortY, sub: 1, mesh });
+    const { shadow, extras } = modelCards(sprite.piece, plan);
+    jobs.push({ sortY: sprite.sortY, sub: 0, base: toScreen(0, sprite.piece.y).y - 1, draw: shadow });
+    if (extras) jobs.push({ sortY: sprite.sortY, sub: 2, base: toScreen(0, sprite.piece.y + (sprite.piece.h ?? 0) / 2).y, draw: extras });
+  }
+  for (const sprite of jobs) {
     const { box, ticking } = measureSprite(sprite.draw);
     if (!box) {
       cards.push(null);
@@ -632,7 +859,7 @@ function bakeFixed(sprites) {
       draw: sprite.draw,
       ticking,
       box: { x0: Math.floor(box.x0 - pad), y0: Math.floor(box.y0 - pad), x1: Math.ceil(box.x1 + pad), y1: Math.ceil(box.y1 + pad + 4) },
-      base: toScreen(0, sprite.sortY).y,
+      base: sprite.base ?? toScreen(0, sprite.sortY).y,
       depth: sprite.depth ?? 0,
       scale,
     };
@@ -668,10 +895,12 @@ function bakeFixed(sprites) {
     c.mesh.frustumCulled = true;
     shapeCard(c.mesh.geometry, c, PAGE);
     group.add(c.mesh);
+    entries.push({ sortY: c.sprite.sortY, sub: c.sprite.sub ?? 0, mesh: c.mesh });
   }
+  for (const e of entries) if (e.sub === 1) group.add(e.mesh);
   for (const sheet of sheets) sheet.texture.needsUpdate = true;
   scene.add(group);
-  fixed = { list: sprites, scale, cards, sheets, group, turn: 0 };
+  fixed = { list: sprites, scale, cards: live, entries, sheets, group, turn: 0 };
 }
 
 // Repaints a card that changes (fires, swaying plants, a door near you).
@@ -939,10 +1168,10 @@ export function drawScene3d(ctx, players, studySign, pets = [], floor = 0, held 
   const movers = movingCards(extra);
 
   // Everything in the same order as the flat view: lower on screen in front.
-  const order = [...fixed.cards.map((card, i) => card && { sortY: fixed.list[i].sortY, card }).filter(Boolean), ...movers.map((card) => ({ sortY: card.sprite.sortY, card }))];
-  order.sort((a, b) => a.sortY - b.sortY);
+  const order = [...fixed.entries, ...movers.map((card) => ({ sortY: card.sprite.sortY, sub: 0, mesh: card.mesh }))];
+  order.sort((a, b) => a.sortY - b.sortY || a.sub - b.sub);
   order.forEach((o, i) => {
-    o.card.mesh.renderOrder = i;
+    o.mesh.renderOrder = i;
   });
 
   // Light and dark over everything, and the piece you're placing.
@@ -997,14 +1226,14 @@ export function drawScene3d(ctx, players, studySign, pets = [], floor = 0, held 
 // render-scene.js.)
 const flatScreenToGrid = globalThis.screenToGrid, flatGridToPage = globalThis.gridToPage;
 globalThis.screenToGrid = (canvas, px, py) => {
-  if (!view3dActive() || !camera) return flatScreenToGrid(canvas, px, py);
+  if (!view3dActive() || !eye) return flatScreenToGrid(canvas, px, py);
   const hit = floorUnder((px / canvas.clientWidth) * 2 - 1, 1 - (py / canvas.clientHeight) * 2);
   if (!hit) return flatScreenToGrid(canvas, px, py);
   return { x: (hit.x - ORIGIN_X) / TILE, y: (hit.y - ORIGIN_Y) / TILE };
 };
 globalThis.gridToPage = (canvas, gx, gy) => {
-  if (!view3dActive() || !camera) return flatGridToPage(canvas, gx, gy);
-  const p = floorPoint(ORIGIN_X + gx * TILE, ORIGIN_Y + gy * TILE).project(camera);
+  if (!view3dActive() || !eye) return flatGridToPage(canvas, gx, gy);
+  const p = floorPoint(ORIGIN_X + gx * TILE, ORIGIN_Y + gy * TILE).project(eye);
   const r = canvas.getBoundingClientRect();
   return { x: r.left + ((p.x + 1) / 2) * canvas.clientWidth, y: r.top + ((1 - p.y) / 2) * canvas.clientHeight };
 };

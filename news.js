@@ -2,6 +2,11 @@
 // first. Add a new entry at the top each time the house gets an update.
 export const NEWS = [
   {
+    build: "0.91",
+    title: "Real 3D furniture, and a smoother camera",
+    text: "Bookcases, chairs, sofas, beds, desks, tables, the stove, the fridge, the piano, the grandfather clock and about forty other pieces are real 3D models now: walk past a bookcase and you see its side and its books in perspective, with light falling on each side. The camera glides smoothly now, and no longer zooms in and out near the edges of big maps.",
+  },
+  {
     build: "0.90",
     title: "The house in 3D",
     text: "The house is a little 3D diorama now. The floor tilts away from you, furniture, trees and friends really stand up, and things further back look a touch smaller, like a model village. Lamps, fires, neon and fireflies softly glow, the top and bottom of the view have a gentle soft focus, and dust drifts through the lamplight indoors (fireflies outside at night). All the art is the same hand-drawn art as before. Prefer the old flat look, or is your computer struggling? Open the settings (the cog) and turn off 3D view under Look.",
