@@ -2,6 +2,11 @@
 // first. Add a new entry at the top each time the house gets an update.
 export const NEWS = [
   {
+    build: "0.92",
+    title: "A calmer camera",
+    text: "The 3D camera no longer zooms in on smaller rooms like the bedrooms: you see the whole room, like a little dollhouse, and you never walk off the edge of the view. The camera also looks down a little more steeply with gentler perspective, so square rooms look square again. And the 3D furniture has its true colors back: it was coming out darker and duller than the drawings.",
+  },
+  {
     build: "0.91",
     title: "Real 3D furniture, and a smoother camera",
     text: "Bookcases, chairs, sofas, beds, desks, tables, the stove, the fridge, the piano, the grandfather clock and about forty other pieces are real 3D models now: walk past a bookcase and you see its side and its books in perspective, with light falling on each side. The camera glides smoothly now, and no longer zooms in and out near the edges of big maps.",

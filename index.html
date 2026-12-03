@@ -20,8 +20,8 @@
        update everyone's browser fetches the new files instead of reusing
        old ones it saved earlier. (GitHub Pages lets browsers keep files for
        10 minutes, which could mix new and old code.) When releasing a new
-       build, change every "v=0.91" in this file to the new number. -->
-  <link rel="stylesheet" href="style.css?v=0.91">
+       build, change every "v=0.92" in this file to the new number. -->
+  <link rel="stylesheet" href="style.css?v=0.92">
 </head>
 <body>
   <!-- The loading screen: a dark front porch at night. The porch light
@@ -1112,95 +1112,95 @@
 
   <!-- Bump this each time we push, so you can tell whether you're
        looking at the latest version or an old cached page. -->
-  <p id="version-tag">build 0.91</p>
+  <p id="version-tag">build 0.92</p>
 
-  <script src="config.js?v=0.91"></script>
-  <script src="catalog.js?v=0.91"></script>
-  <script src="world.js?v=0.91"></script>
-  <script src="render.js?v=0.91"></script>
-  <script src="render-furniture.js?v=0.91"></script>
-  <script src="render-rooms.js?v=0.91"></script>
-  <script src="render-extras.js?v=0.91"></script>
-  <script src="render-models.js?v=0.91"></script>
-  <script src="render-models-rooms.js?v=0.91"></script>
-  <script src="render-models-bedroom.js?v=0.91"></script>
-  <script src="render-models-work.js?v=0.91"></script>
-  <script src="render-characters.js?v=0.91"></script>
-  <script src="render-scene.js?v=0.91"></script>
-  <script src="outdoors.js?v=0.91"></script>
-  <script src="render-lake.js?v=0.91"></script>
-  <script src="render-alley.js?v=0.91"></script>
-  <script src="render-farm.js?v=0.91"></script>
-  <script src="render-house-extras.js?v=0.91"></script>
-  <script src="render-residents.js?v=0.91"></script>
-  <script src="render-night.js?v=0.91"></script>
-  <script src="render-arcade.js?v=0.91"></script>
-  <script src="render-cellar.js?v=0.91"></script>
-  <script src="render-models-outside.js?v=0.91"></script>
+  <script src="config.js?v=0.92"></script>
+  <script src="catalog.js?v=0.92"></script>
+  <script src="world.js?v=0.92"></script>
+  <script src="render.js?v=0.92"></script>
+  <script src="render-furniture.js?v=0.92"></script>
+  <script src="render-rooms.js?v=0.92"></script>
+  <script src="render-extras.js?v=0.92"></script>
+  <script src="render-models.js?v=0.92"></script>
+  <script src="render-models-rooms.js?v=0.92"></script>
+  <script src="render-models-bedroom.js?v=0.92"></script>
+  <script src="render-models-work.js?v=0.92"></script>
+  <script src="render-characters.js?v=0.92"></script>
+  <script src="render-scene.js?v=0.92"></script>
+  <script src="outdoors.js?v=0.92"></script>
+  <script src="render-lake.js?v=0.92"></script>
+  <script src="render-alley.js?v=0.92"></script>
+  <script src="render-farm.js?v=0.92"></script>
+  <script src="render-house-extras.js?v=0.92"></script>
+  <script src="render-residents.js?v=0.92"></script>
+  <script src="render-night.js?v=0.92"></script>
+  <script src="render-arcade.js?v=0.92"></script>
+  <script src="render-cellar.js?v=0.92"></script>
+  <script src="render-models-outside.js?v=0.92"></script>
   <script>
     // The page's code is here (the loading screen's first step).
     Loading.step("code");
     Loading.nextTip();
     // Keep the game's files on this computer, so coming back is quicker
     // (sw.js). Each build keeps its own copy, so an update always loads fresh.
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js?v=0.91").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js?v=0.92").catch(() => {});
   </script>
   <!-- The same "?v=" for the files main.js loads in turn. -->
   <script type="importmap">
     {
       "imports": {
-        "./main.js": "./main.js?v=0.91",
-        "./network.js": "./network.js?v=0.91",
-        "./audio.js": "./audio.js?v=0.91",
-        "./theater.js": "./theater.js?v=0.91",
-        "./whiteboard.js": "./whiteboard.js?v=0.91",
-        "./shop.js": "./shop.js?v=0.91",
-        "./emoji.js": "./emoji.js?v=0.91",
-        "./achievements.js": "./achievements.js?v=0.91",
-        "./home.js": "./home.js?v=0.91",
-        "./residents.js": "./residents.js?v=0.91",
-        "./ui-icons.js": "./ui-icons.js?v=0.91",
-        "./travel.js": "./travel.js?v=0.91",
-        "./pictures.js": "./pictures.js?v=0.91",
-        "./turntable.js": "./turntable.js?v=0.91",
-        "./wardrobe.js": "./wardrobe.js?v=0.91",
-        "./kanban.js": "./kanban.js?v=0.91",
-        "./rooms.js": "./rooms.js?v=0.91",
-        "./journal.js": "./journal.js?v=0.91",
-        "./phone.js": "./phone.js?v=0.91",
-        "./laptop.js": "./laptop.js?v=0.91",
-        "./news.js": "./news.js?v=0.91",
-        "./account.js": "./account.js?v=0.91",
-        "./profile.js": "./profile.js?v=0.91",
-        "./icons.js": "./icons.js?v=0.91",
-        "./reputation.js": "./reputation.js?v=0.91",
-        "./titles.js": "./titles.js?v=0.91",
-        "./admin.js": "./admin.js?v=0.91",
-        "./updater.js": "./updater.js?v=0.91",
-        "./weather.js": "./weather.js?v=0.91",
-        "./basket.js": "./basket.js?v=0.91",
-        "./npc.js": "./npc.js?v=0.91",
-        "./bank.js": "./bank.js?v=0.91",
-        "./kitchen.js": "./kitchen.js?v=0.91",
-        "./extras.js": "./extras.js?v=0.91",
-        "./night.js": "./night.js?v=0.91",
-        "./arcade.js": "./arcade.js?v=0.91",
-        "./minigames.js": "./minigames.js?v=0.91",
-        "./minigames-classic.js": "./minigames-classic.js?v=0.91",
-        "./game-kit.js": "./game-kit.js?v=0.91",
-        "./cellar.js": "./cellar.js?v=0.91",
-        "./showroom.js": "./showroom.js?v=0.91",
-        "./market.js": "./market.js?v=0.91",
-        "./menu.js": "./menu.js?v=0.91",
-        "./garden.js": "./garden.js?v=0.91",
-        "./fishing.js": "./fishing.js?v=0.91",
-        "./bus.js": "./bus.js?v=0.91",
-        "./render3d.js": "./render3d.js?v=0.91",
+        "./main.js": "./main.js?v=0.92",
+        "./network.js": "./network.js?v=0.92",
+        "./audio.js": "./audio.js?v=0.92",
+        "./theater.js": "./theater.js?v=0.92",
+        "./whiteboard.js": "./whiteboard.js?v=0.92",
+        "./shop.js": "./shop.js?v=0.92",
+        "./emoji.js": "./emoji.js?v=0.92",
+        "./achievements.js": "./achievements.js?v=0.92",
+        "./home.js": "./home.js?v=0.92",
+        "./residents.js": "./residents.js?v=0.92",
+        "./ui-icons.js": "./ui-icons.js?v=0.92",
+        "./travel.js": "./travel.js?v=0.92",
+        "./pictures.js": "./pictures.js?v=0.92",
+        "./turntable.js": "./turntable.js?v=0.92",
+        "./wardrobe.js": "./wardrobe.js?v=0.92",
+        "./kanban.js": "./kanban.js?v=0.92",
+        "./rooms.js": "./rooms.js?v=0.92",
+        "./journal.js": "./journal.js?v=0.92",
+        "./phone.js": "./phone.js?v=0.92",
+        "./laptop.js": "./laptop.js?v=0.92",
+        "./news.js": "./news.js?v=0.92",
+        "./account.js": "./account.js?v=0.92",
+        "./profile.js": "./profile.js?v=0.92",
+        "./icons.js": "./icons.js?v=0.92",
+        "./reputation.js": "./reputation.js?v=0.92",
+        "./titles.js": "./titles.js?v=0.92",
+        "./admin.js": "./admin.js?v=0.92",
+        "./updater.js": "./updater.js?v=0.92",
+        "./weather.js": "./weather.js?v=0.92",
+        "./basket.js": "./basket.js?v=0.92",
+        "./npc.js": "./npc.js?v=0.92",
+        "./bank.js": "./bank.js?v=0.92",
+        "./kitchen.js": "./kitchen.js?v=0.92",
+        "./extras.js": "./extras.js?v=0.92",
+        "./night.js": "./night.js?v=0.92",
+        "./arcade.js": "./arcade.js?v=0.92",
+        "./minigames.js": "./minigames.js?v=0.92",
+        "./minigames-classic.js": "./minigames-classic.js?v=0.92",
+        "./game-kit.js": "./game-kit.js?v=0.92",
+        "./cellar.js": "./cellar.js?v=0.92",
+        "./showroom.js": "./showroom.js?v=0.92",
+        "./market.js": "./market.js?v=0.92",
+        "./menu.js": "./menu.js?v=0.92",
+        "./garden.js": "./garden.js?v=0.92",
+        "./fishing.js": "./fishing.js?v=0.92",
+        "./bus.js": "./bus.js?v=0.92",
+        "./render3d.js": "./render3d.js?v=0.92",
         "three": "./vendor/three/three.module.js",
         "three/addons/": "./vendor/three/addons/"
       }
     }
   </script>
-  <script type="module" src="main.js?v=0.91"></script>
+  <script type="module" src="main.js?v=0.92"></script>
 </body>
 </html>

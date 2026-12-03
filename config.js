@@ -660,8 +660,8 @@ const CONFIG = {
   // (it then looks like the old flat view); on: false turns it off for all.
   view3d: {
     on: true,
-    pitch: 50,       // how far the camera looks down (90 = straight down, like the flat view)
-    fov: 36,         // how strong the perspective is (smaller = flatter)
+    pitch: 60,       // how far the camera looks down (90 = straight down, like the flat view)
+    fov: 28,         // how strong the perspective is (smaller = flatter)
     bloom: 0.45,     // how much bright lights glow (0 = none)
     tiltShift: 1,    // the soft focus at the top and bottom of the view (0 = none)
     blur: 1.6,       // how soft that focus gets

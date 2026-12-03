@@ -172,15 +172,14 @@ let view = { left: 0, top: 0, right: 1, bottom: 1 }; // the flat view this frame
 let region = { left: 0, top: 0, right: 1, bottom: 1 }; // the floor the camera can see
 function placeCamera(width, height) {
   const s = SETTINGS();
-  pitch = ((s.pitch ?? 50) * Math.PI) / 180;
+  pitch = ((s.pitch ?? 60) * Math.PI) / 180;
   depthStretch = 1 / Math.sin(pitch);
   heightStretch = 1 / Math.cos(pitch);
-  const fov = s.fov ?? 36;
+  const fov = s.fov ?? 28;
   const w = view.right - view.left, h = view.bottom - view.top;
   eye.fov = fov;
   eye.aspect = w / h;
-  // How far away the camera stands: the same as the flat view's size, or
-  // a little closer on a map that would otherwise show past its edges. It
+  // How far away the camera stands: the same as the flat view's size. It
   // only changes with the view's size (never while you walk), so the view
   // doesn't breathe in and out.
   const key = `${w.toFixed(1)}|${h.toFixed(1)}|${fov}|${pitch}|${houseVersion}/${viewFloor}`;
@@ -234,6 +233,7 @@ function placeCamera(width, height) {
 }
 
 let fit = { key: "" };
+let builtFor = null; // the camera angle the 3D shapes were built for
 const glide = { x: null, y: null, floor: null, at: 0 };
 function aimAt(cx, cy, distance) {
   const target = floorPoint(cx, cy);
@@ -249,7 +249,7 @@ function aimAt(cx, cy, distance) {
 // wherever the camera looks, so this is worked out once).
 function fitCamera(w, h, fov) {
   const world = houseBounds();
-  let distance = h / 2 / Math.tan((fov * Math.PI) / 360);
+  const distance = h / 2 / Math.tan((fov * Math.PI) / 360);
   const reach = () => {
     aimAt(0, 0, distance);
     const tl = floorUnder(-1, 1), tr = floorUnder(1, 1), bl = floorUnder(-1, -1), br = floorUnder(1, -1);
@@ -257,11 +257,10 @@ function fitCamera(w, h, fov) {
   };
   const ww = world.right - world.left, wh = world.bottom - world.top;
   const wide = ww > w + 1, tall = wh > h + 1;
-  let r = reach();
-  if (wide && r.left + r.right > ww) distance *= ww / (r.left + r.right) - 0.002;
-  r = reach();
-  if (tall && r.top + r.bottom > wh) distance *= wh / (r.top + r.bottom) - 0.002;
-  r = reach();
+  // (The camera never zooms in to hide an edge: that cropped smaller rooms
+  // like the bedrooms. Where the tilted view is bigger than the map, it
+  // shows the whole map, centered, with the dark around it.)
+  const r = reach();
   return { distance, wide, tall, ...r };
 }
 
@@ -627,8 +626,8 @@ function riseOf(card) {
 // described in render-models*.js as real parts: boxes with a size, a color
 // and a material. Here each part becomes a real 3D block, and each side
 // of it gets that side's own painting (wood grain, fabric, book spines,
-// drawers), so the piece is a proper little 3D model that the light falls
-// on. Pieces that look the same (same kind, facing, size and color) share
+// drawers), so the piece is a proper little 3D model, shaded the same
+// way as the flat view (tops lightest, sides turned away a little darker). Pieces that look the same (same kind, facing, size and color) share
 // one shape.
 const FACE_SCALE = 2; // (how many texture pixels per drawing pixel)
 const modelShapes = new Map(); // key -> { geometry, material }
@@ -637,24 +636,11 @@ let modelMaterials = new Map(); // sheet -> material
 function modelMaterial(sheet) {
   let m = modelMaterials.get(sheet);
   if (!m) {
-    m = new THREE.MeshLambertMaterial({ map: sheet.texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, premultipliedAlpha: true });
+    m = new THREE.MeshBasicMaterial({ map: sheet.texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, premultipliedAlpha: true });
     modelMaterials.set(sheet, m);
   }
   return m;
 }
-let lightsMade = false;
-function makeLights() {
-  if (lightsMade) return;
-  lightsMade = true;
-  // Soft light from all round (a warm floor, a bright sky), and a gentle
-  // sun from above and a little in front, from the left: tops are
-  // brightest, fronts a little less, and the sides away from it shaded.
-  scene.add(new THREE.HemisphereLight(0xfff8ee, 0x8a7560, 2.0));
-  const sun = new THREE.DirectionalLight(0xfff1dc, 1.05);
-  sun.position.set(-0.45, 1, 0.6);
-  scene.add(sun);
-}
-
 // Where a point of a model lands: x, y in the model's own frame (grid
 // units), z up (pixels), turned the way the piece faces. Returns the 3D
 // spot relative to the piece's top-left corner.
@@ -681,7 +667,6 @@ function modelMesh(f, plan) {
     if (modelShapes.size > 300) modelShapes.clear();
     modelShapes.set(key, shape);
   }
-  makeLights();
   const mesh = new THREE.Mesh(shape.geometry, shape.material);
   const at = toScreen(f.x, f.y);
   mesh.position.set(at.x, 0, at.y * depthStretch);
@@ -722,7 +707,27 @@ function buildModel(f, model, facing) {
     modelSheets.push(sheet);
     if (!tryPlace(sheet)) return null;
   }
-  // Paint each side (lit evenly: the 3D light does the shading).
+  // Which way each side faces (outward from its part).
+  const center = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), out = new THREE.Vector3();
+  for (const fc of faces) {
+    const { p } = fc;
+    center.copy(place(p.x + p.w / 2, p.y + p.d / 2, p.z + p.h / 2));
+    fc.a = place(...fc.o);
+    fc.b = place(...fc.u);
+    fc.c = place(...fc.v);
+    fc.d = fc.b.clone().add(fc.c).sub(fc.a); // (the fourth corner)
+    e1.subVectors(fc.b, fc.a);
+    e2.subVectors(fc.c, fc.a);
+    fc.n = new THREE.Vector3().crossVectors(e1, e2).normalize();
+    out.subVectors(fc.a.clone().add(fc.d).multiplyScalar(0.5), center);
+    if (fc.n.dot(out) < 0) fc.n.negate();
+    // Lit the way the flat view lights them, so the colors match it
+    // exactly: tops lightest, sides facing you as painted, sides turned
+    // away a little darker.
+    fc.lit = fc.n.y > 0.5 ? 16 : fc.n.z > 0.5 ? 0 : -10;
+  }
+  // Paint each side.
   const ctx = sheet.ctx;
   for (const fc of faces) {
     ctx.save();
@@ -733,7 +738,7 @@ function buildModel(f, model, facing) {
     ctx.clip();
     ctx.setTransform(FACE_SCALE, 0, 0, FACE_SCALE, fc.at.x + 2, fc.at.y + 2);
     try {
-      drawFace(ctx, fc.p, fc.name, fc.U, fc.V, fc.name === "top" ? 6 : 0, fc.seed);
+      drawFace(ctx, fc.p, fc.name, fc.U, fc.V, fc.lit, fc.seed);
     } catch (err) {
       noteError(err);
     }
@@ -742,18 +747,8 @@ function buildModel(f, model, facing) {
   sheet.texture.needsUpdate = true;
   // The 3D shape: one flat square per side, facing outward.
   const pos = [], nor = [], uv = [], index = [];
-  const center = new THREE.Vector3();
-  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3();
   for (const fc of faces) {
-    const { p } = fc;
-    center.copy(place(p.x + p.w / 2, p.y + p.d / 2, p.z + p.h / 2));
-    const a = place(...fc.o), b = place(...fc.u), c = place(...fc.v);
-    const d = b.clone().add(c).sub(a); // (the fourth corner)
-    e1.subVectors(b, a);
-    e2.subVectors(c, a);
-    n.crossVectors(e1, e2).normalize();
-    out.subVectors(a.clone().add(d).multiplyScalar(0.5), center);
-    if (n.dot(out) < 0) n.negate();
+    const { a, b, c, d, n } = fc;
     const base = pos.length / 3;
     for (const q of [a, b, c, d]) {
       pos.push(q.x, q.y, q.z);
@@ -1129,6 +1124,12 @@ export function drawScene3d(ctx, players, studySign, pets = [], floor = 0, held 
   const width = ctx.canvas.width, height = ctx.canvas.height;
   const s = SETTINGS();
   placeCamera(width, height);
+  // (A new camera angle: everything's 3D shape depends on it, so rebuild.)
+  if (builtFor !== pitch) {
+    builtFor = pitch;
+    fixed.list = null;
+    floorShown = null;
+  }
 
   // The floor, and what lies on it.
   updateFloor();
@@ -1186,7 +1187,7 @@ export function drawScene3d(ctx, players, studySign, pets = [], floor = 0, held 
   const night = isOutdoorFloor(viewFloor) ? Math.max(viewFloor === ALLEY_FLOOR ? 0.85 : 0, outdoorNightLevel()) : 0.3;
   bloomPass.enabled = s.bloom !== 0;
   bloomPass.strength = (s.bloom ?? 0.45) * (0.5 + night);
-  bloomPass.threshold = 0.84 - night * 0.12;
+  bloomPass.threshold = 0.9 - night * 0.14;
   blurPassH.enabled = blurPassV.enabled = (s.tiltShift ?? 1) > 0;
   blurPassH.uniforms.amount.value = blurPassV.uniforms.amount.value = s.tiltShift ?? 1;
   finishPass.uniforms.vignette.value = s.vignette ?? 0.3;
