@@ -626,8 +626,8 @@ function riseOf(card) {
 // described in render-models*.js as real parts: boxes with a size, a color
 // and a material. Here each part becomes a real 3D block, and each side
 // of it gets that side's own painting (wood grain, fabric, book spines,
-// drawers), so the piece is a proper little 3D model that the light falls
-// on. Pieces that look the same (same kind, facing, size and color) share
+// drawers), so the piece is a proper little 3D model, shaded the same
+// way as the flat view (tops lightest, sides turned away a little darker). Pieces that look the same (same kind, facing, size and color) share
 // one shape.
 const FACE_SCALE = 2; // (how many texture pixels per drawing pixel)
 const modelShapes = new Map(); // key -> { geometry, material }
@@ -636,24 +636,11 @@ let modelMaterials = new Map(); // sheet -> material
 function modelMaterial(sheet) {
   let m = modelMaterials.get(sheet);
   if (!m) {
-    m = new THREE.MeshLambertMaterial({ map: sheet.texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, premultipliedAlpha: true });
+    m = new THREE.MeshBasicMaterial({ map: sheet.texture, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, premultipliedAlpha: true });
     modelMaterials.set(sheet, m);
   }
   return m;
 }
-let lightsMade = false;
-function makeLights() {
-  if (lightsMade) return;
-  lightsMade = true;
-  // Soft light from all round (a warm floor, a bright sky), and a gentle
-  // sun from above and a little in front, from the left: tops are
-  // brightest, fronts a little less, and the sides away from it shaded.
-  scene.add(new THREE.HemisphereLight(0xfff8ee, 0x8a7560, 2.0));
-  const sun = new THREE.DirectionalLight(0xfff1dc, 1.05);
-  sun.position.set(-0.45, 1, 0.6);
-  scene.add(sun);
-}
-
 // Where a point of a model lands: x, y in the model's own frame (grid
 // units), z up (pixels), turned the way the piece faces. Returns the 3D
 // spot relative to the piece's top-left corner.
@@ -680,7 +667,6 @@ function modelMesh(f, plan) {
     if (modelShapes.size > 300) modelShapes.clear();
     modelShapes.set(key, shape);
   }
-  makeLights();
   const mesh = new THREE.Mesh(shape.geometry, shape.material);
   const at = toScreen(f.x, f.y);
   mesh.position.set(at.x, 0, at.y * depthStretch);
@@ -721,7 +707,27 @@ function buildModel(f, model, facing) {
     modelSheets.push(sheet);
     if (!tryPlace(sheet)) return null;
   }
-  // Paint each side (lit evenly: the 3D light does the shading).
+  // Which way each side faces (outward from its part).
+  const center = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), out = new THREE.Vector3();
+  for (const fc of faces) {
+    const { p } = fc;
+    center.copy(place(p.x + p.w / 2, p.y + p.d / 2, p.z + p.h / 2));
+    fc.a = place(...fc.o);
+    fc.b = place(...fc.u);
+    fc.c = place(...fc.v);
+    fc.d = fc.b.clone().add(fc.c).sub(fc.a); // (the fourth corner)
+    e1.subVectors(fc.b, fc.a);
+    e2.subVectors(fc.c, fc.a);
+    fc.n = new THREE.Vector3().crossVectors(e1, e2).normalize();
+    out.subVectors(fc.a.clone().add(fc.d).multiplyScalar(0.5), center);
+    if (fc.n.dot(out) < 0) fc.n.negate();
+    // Lit the way the flat view lights them, so the colors match it
+    // exactly: tops lightest, sides facing you as painted, sides turned
+    // away a little darker.
+    fc.lit = fc.n.y > 0.5 ? 16 : fc.n.z > 0.5 ? 0 : -10;
+  }
+  // Paint each side.
   const ctx = sheet.ctx;
   for (const fc of faces) {
     ctx.save();
@@ -732,7 +738,7 @@ function buildModel(f, model, facing) {
     ctx.clip();
     ctx.setTransform(FACE_SCALE, 0, 0, FACE_SCALE, fc.at.x + 2, fc.at.y + 2);
     try {
-      drawFace(ctx, fc.p, fc.name, fc.U, fc.V, fc.name === "top" ? 6 : 0, fc.seed);
+      drawFace(ctx, fc.p, fc.name, fc.U, fc.V, fc.lit, fc.seed);
     } catch (err) {
       noteError(err);
     }
@@ -741,18 +747,8 @@ function buildModel(f, model, facing) {
   sheet.texture.needsUpdate = true;
   // The 3D shape: one flat square per side, facing outward.
   const pos = [], nor = [], uv = [], index = [];
-  const center = new THREE.Vector3();
-  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), out = new THREE.Vector3();
   for (const fc of faces) {
-    const { p } = fc;
-    center.copy(place(p.x + p.w / 2, p.y + p.d / 2, p.z + p.h / 2));
-    const a = place(...fc.o), b = place(...fc.u), c = place(...fc.v);
-    const d = b.clone().add(c).sub(a); // (the fourth corner)
-    e1.subVectors(b, a);
-    e2.subVectors(c, a);
-    n.crossVectors(e1, e2).normalize();
-    out.subVectors(a.clone().add(d).multiplyScalar(0.5), center);
-    if (n.dot(out) < 0) n.negate();
+    const { a, b, c, d, n } = fc;
     const base = pos.length / 3;
     for (const q of [a, b, c, d]) {
       pos.push(q.x, q.y, q.z);
