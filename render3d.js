@@ -172,15 +172,14 @@ let view = { left: 0, top: 0, right: 1, bottom: 1 }; // the flat view this frame
 let region = { left: 0, top: 0, right: 1, bottom: 1 }; // the floor the camera can see
 function placeCamera(width, height) {
   const s = SETTINGS();
-  pitch = ((s.pitch ?? 50) * Math.PI) / 180;
+  pitch = ((s.pitch ?? 60) * Math.PI) / 180;
   depthStretch = 1 / Math.sin(pitch);
   heightStretch = 1 / Math.cos(pitch);
-  const fov = s.fov ?? 36;
+  const fov = s.fov ?? 28;
   const w = view.right - view.left, h = view.bottom - view.top;
   eye.fov = fov;
   eye.aspect = w / h;
-  // How far away the camera stands: the same as the flat view's size, or
-  // a little closer on a map that would otherwise show past its edges. It
+  // How far away the camera stands: the same as the flat view's size. It
   // only changes with the view's size (never while you walk), so the view
   // doesn't breathe in and out.
   const key = `${w.toFixed(1)}|${h.toFixed(1)}|${fov}|${pitch}|${houseVersion}/${viewFloor}`;
@@ -234,6 +233,7 @@ function placeCamera(width, height) {
 }
 
 let fit = { key: "" };
+let builtFor = null; // the camera angle the 3D shapes were built for
 const glide = { x: null, y: null, floor: null, at: 0 };
 function aimAt(cx, cy, distance) {
   const target = floorPoint(cx, cy);
@@ -249,7 +249,7 @@ function aimAt(cx, cy, distance) {
 // wherever the camera looks, so this is worked out once).
 function fitCamera(w, h, fov) {
   const world = houseBounds();
-  let distance = h / 2 / Math.tan((fov * Math.PI) / 360);
+  const distance = h / 2 / Math.tan((fov * Math.PI) / 360);
   const reach = () => {
     aimAt(0, 0, distance);
     const tl = floorUnder(-1, 1), tr = floorUnder(1, 1), bl = floorUnder(-1, -1), br = floorUnder(1, -1);
@@ -257,11 +257,10 @@ function fitCamera(w, h, fov) {
   };
   const ww = world.right - world.left, wh = world.bottom - world.top;
   const wide = ww > w + 1, tall = wh > h + 1;
-  let r = reach();
-  if (wide && r.left + r.right > ww) distance *= ww / (r.left + r.right) - 0.002;
-  r = reach();
-  if (tall && r.top + r.bottom > wh) distance *= wh / (r.top + r.bottom) - 0.002;
-  r = reach();
+  // (The camera never zooms in to hide an edge: that cropped smaller rooms
+  // like the bedrooms. Where the tilted view is bigger than the map, it
+  // shows the whole map, centered, with the dark around it.)
+  const r = reach();
   return { distance, wide, tall, ...r };
 }
 
@@ -1129,6 +1128,12 @@ export function drawScene3d(ctx, players, studySign, pets = [], floor = 0, held 
   const width = ctx.canvas.width, height = ctx.canvas.height;
   const s = SETTINGS();
   placeCamera(width, height);
+  // (A new camera angle: everything's 3D shape depends on it, so rebuild.)
+  if (builtFor !== pitch) {
+    builtFor = pitch;
+    fixed.list = null;
+    floorShown = null;
+  }
 
   // The floor, and what lies on it.
   updateFloor();
@@ -1186,7 +1191,7 @@ export function drawScene3d(ctx, players, studySign, pets = [], floor = 0, held 
   const night = isOutdoorFloor(viewFloor) ? Math.max(viewFloor === ALLEY_FLOOR ? 0.85 : 0, outdoorNightLevel()) : 0.3;
   bloomPass.enabled = s.bloom !== 0;
   bloomPass.strength = (s.bloom ?? 0.45) * (0.5 + night);
-  bloomPass.threshold = 0.84 - night * 0.12;
+  bloomPass.threshold = 0.9 - night * 0.14;
   blurPassH.enabled = blurPassV.enabled = (s.tiltShift ?? 1) > 0;
   blurPassH.uniforms.amount.value = blurPassV.uniforms.amount.value = s.tiltShift ?? 1;
   finishPass.uniforms.vignette.value = s.vignette ?? 0.3;
